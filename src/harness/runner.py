@@ -231,6 +231,21 @@ class HarnessRunner:
                 return False, "Test suite contains trivial assertions ('assert True')."
             return True, "Substantive implementation and test suite created."
 
+        if self.mode == RunnerMode.ADD_LOGGING:
+            # Check for logging statements in added lines
+            logging_patterns = [
+                r"\+\s*logger\.(?:info|debug|warning|warn|error|critical|exception)",
+                r"\+\s*log\.(?:info|debug|warning|warn|error|critical|exception)",
+                r"\+\s*logging\.(?:info|debug|warning|warn|error|critical|exception)",
+                r"\+\s*console\.(?:log|info|debug|warn|error)",
+                r"\+\s*slog\.(?:Info|Debug|Warn|Error)",
+                r"\+\s*tracing::(?:info|debug|warn|error)",
+            ]
+            has_logging_call = any(bool(re.search(pat, diff_text, re.MULTILINE)) for pat in logging_patterns)
+            if not has_logging_call:
+                return False, "No logging statements (logger.info/error, etc.) were added in diff."
+            return True, "Substantive structured logging instrumentation detected."
+
         # FIX mode
         only_tests = all(
             Path(f).name.startswith("test_") or Path(f).name.endswith("_test.py") or "test" in Path(f).parts
@@ -280,6 +295,8 @@ class HarnessRunner:
             return self._run_write_code_pipeline(bug_objective)
         elif self.mode == RunnerMode.WRITE_TESTS:
             return self._run_write_tests_pipeline(bug_objective)
+        elif self.mode == RunnerMode.ADD_LOGGING:
+            return self._run_add_logging_pipeline(bug_objective)
         else:
             return self._run_fix_pipeline(bug_objective, initial_check)
 
@@ -549,3 +566,81 @@ class HarnessRunner:
                 self.git_tools.reset_to_baseline()
 
         return False, f"Test suite creation bounded: Failed after {self.max_attempts} attempts."
+
+
+    # -------------------------------------------------------------------------
+    # PIPELINE 4: AUTOMATED LOGGING INSTRUMENTATION
+    # -------------------------------------------------------------------------
+    def _run_add_logging_pipeline(self, objective: str) -> tuple[bool, str]:
+        sources = _collect_workspace_source_files(self.repo_path)
+        failing_diagnostic = "Initial logging instrumentation required."
+
+        for attempt in range(1, self.max_attempts + 1):
+            print(f"\n=======================================================")
+            print(f"[>] Macro Attempt {attempt}/{self.max_attempts} (Mode: ADD-LOGGING)")
+            print(f"=======================================================")
+
+            prompt = (
+                f"You are an Expert Site Reliability & Observability Engineer governed by an automated verification harness.\n"
+                f"Objective: {objective}\n\n"
+                f"Existing Application Code:\n{self._format_source_files(sources)}\n\n"
+                f"Diagnostics from previous run:\n{failing_diagnostic}\n\n"
+                f"Task: Instrument the existing application code with clean, structured, idiomatic logging.\n"
+                f"CRITICAL LOGGING INVARIANTS:\n"
+                f"1. For Python, import logging and initialize logger = logging.getLogger(__name__).\n"
+                f"2. Add logs at crucial execution breakpoints:\n"
+                f"   - Function and method entry/exit with key non-sensitive arguments and return status (logger.info or logger.debug).\n"
+                f"   - Inside exception / try-except blocks: log errors with logger.error(..., exc_info=True) or logger.warning(...).\n"
+                f"   - External calls, I/O, database, or network boundaries.\n"
+                f"   - Validation failures or early branch exits (logger.warning).\n"
+                f"3. DO NOT log sensitive secrets (passwords, tokens, credentials, PII).\n"
+                f"4. DO NOT spam logs inside high-frequency tight loops (e.g. for i in range(...)).\n"
+                f"5. DO NOT alter business logic, return values, function signatures, or variable states.\n"
+                f"6. All existing tests MUST continue to pass.\n\n"
+                f"Provide the complete updated files that require logging.\n"
+                f"Output format:\n"
+                f"FILE: <path/to/file.py>\n"
+                f"```python\n"
+                f"<full updated code with logging>\n"
+                f"```\n"
+            )
+
+            print("  [*] Requesting logging instrumentation from model...")
+            resp = self._call_model(prompt)
+            extracted = _extract_code_files(resp)
+
+            if not extracted:
+                print("  [!] Could not parse instrumented code from model output. Retrying...")
+                continue
+
+            for p, content in extracted:
+                self.git_tools.write_file(p, content)
+                print(f"  [+] Instrumented: {p}")
+
+            if not self._interactive_gate():
+                continue
+
+            print("  [*] Polyglot Verification Harness: Verifying zero regressions...")
+            verify_res = self.verifier.verify(custom_command=self.custom_test_command)
+
+            if verify_res.passed:
+                diff_res = self.git_tools.git_diff()
+                diff_text = diff_res.get("diff", "")
+                is_valid, reason = self._is_valid_remediation_diff(diff_text)
+                if is_valid:
+                    print("\n[OK] GOAL ACHIEVED: Logging successfully added without test regressions!")
+                    return True, f"Logging Instrumentation Succeeded on Attempt {attempt}.\n\nGenerated Patch:\n{diff_text}"
+                else:
+                    print(f"  [!] Tests passed, but diff rejected: {reason}")
+                    failing_diagnostic = f"DIFF REJECTED: {reason}"
+            else:
+                print(f"  [X] Attempt {attempt} failed verification: tests broken by instrumentation (exit_code={verify_res.exit_code}).")
+                failing_diagnostic = verify_res.format_diagnostic()
+                print(f"  [!] Diagnostic:\n{(verify_res.stdout + verify_res.stderr).strip()[-1500:]}\n")
+
+            if attempt < self.max_attempts:
+                print("  [i] Backtracking to clean baseline before next attempt...")
+                self.git_tools.reset_to_baseline()
+
+        return False, f"Logging instrumentation bounded: Failed after {self.max_attempts} attempts."
+

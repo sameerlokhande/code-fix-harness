@@ -74,9 +74,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--mode",
         "-m",
-        choices=["auto", "fix", "write-code", "write-tests"],
+        choices=["auto", "fix", "write-code", "write-tests", "add-logging"],
         default="auto",
-        help="Operating mode: 'auto' (detect intent with lightweight model), 'fix', 'write-code', or 'write-tests'",
+        help="Operating mode: 'auto' (detect intent with lightweight model), 'fix', 'write-code', 'write-tests', or 'add-logging'",
     )
     parser.add_argument(
         "--interactive",

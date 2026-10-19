@@ -23,19 +23,21 @@ class RunnerMode(str, Enum):
     FIX = "fix"
     WRITE_CODE = "write-code"
     WRITE_TESTS = "write-tests"
+    ADD_LOGGING = "add-logging"
 
 
 _CLASSIFICATION_PROMPT = """You are an intent classification assistant for an autonomous software engineering harness.
-Given a user's objective or prompt, classify it into exactly one of these 3 modes:
+Given a user's objective or prompt, classify it into exactly one of these 4 modes:
 
 - fix: Fixing bugs, troubleshooting broken code, resolving test failures, making existing features work correctly.
 - write-code: Implementing a new module, creating new functions, building features from scratch.
 - write-tests: Writing unit/integration tests for existing code, increasing test coverage, creating test suites.
+- add-logging: Adding logging, telemetry, tracing, or logger statements to existing functions/classes.
 
 Objective:
 {objective}
 
-Reply with ONLY ONE word: 'fix', 'write-code', or 'write-tests'.
+Reply with ONLY ONE word: 'fix', 'write-code', 'write-tests', or 'add-logging'.
 """
 
 
@@ -81,6 +83,11 @@ def classify_intent(objective: str, model_name: str | None = None, use_llm: bool
 
     cleaned = objective.strip().lower()
 
+    # Fast logging keywords
+    logging_keywords = [
+        "log", "logs", "logging", "logger", "telemetry", "tracing",
+        "instrument", "add logs", "debug logs", "print logs", "structured logging"
+    ]
     # Fast test-related keywords
     test_keywords = [
         "test", "tests", "testing", "pytest", "unit test", "integration test",
@@ -97,15 +104,22 @@ def classify_intent(objective: str, model_name: str | None = None, use_llm: bool
         "repair", "failing", "remediation", "resolve", "patch", "issue"
     ]
 
+    # If prompt specifically asks to add logs
+    if any(k in cleaned for k in ["add log", "add logs", "add logging", "put log", "put logs", "insert log", "insert logs", "write log", "write logs", "enable logging"]):
+        return RunnerMode.ADD_LOGGING
+
     # If prompt specifically asks to write tests
     if any(k in cleaned for k in ["write test", "write tests", "add test", "add tests", "create test", "test coverage"]):
         return RunnerMode.WRITE_TESTS
 
     # Check matches
+    has_log = any(k in cleaned for k in logging_keywords)
     has_test = any(k in cleaned for k in test_keywords)
     has_code = any(k in cleaned for k in code_keywords)
     has_fix = any(k in cleaned for k in fix_keywords)
 
+    if has_log and not has_fix:
+        return RunnerMode.ADD_LOGGING
     if has_fix:
         return RunnerMode.FIX
     if has_test and not has_code:
@@ -128,7 +142,9 @@ def classify_intent(objective: str, model_name: str | None = None, use_llm: bool
             options={"temperature": 0.0},
         )
         content = response.get("message", {}).get("content", "").strip().lower()
-        if "write-test" in content or "test" in content:
+        if "log" in content:
+            return RunnerMode.ADD_LOGGING
+        elif "write-test" in content or "test" in content:
             return RunnerMode.WRITE_TESTS
         elif "write-code" in content or "code" in content:
             return RunnerMode.WRITE_CODE

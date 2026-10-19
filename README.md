@@ -18,12 +18,13 @@
      - **JavaScript / TypeScript**: `npm test`
      - **Rust**: `cargo test`
      - **Go**: `go test ./...`
-2. **Three Governed Execution Modes**:
+2. **Four Governed Execution Modes**:
    - **`fix`**: Autonomous bug diagnosis and remediation. Generates a reproducible unit test, asserts failure on the baseline (**Fail-to-Pass**), implements the minimal fix, verifies full regression suites (**Pass-to-Pass**), and strips ephemeral reproduction tests so only true fixes are applied.
    - **`write-code`**: Dual-generation of implementation code and verification suites from natural language objectives, verified against an isolated test runner.
    - **`write-tests`**: Codebase analysis that crafts comprehensive unit and edge-case test suites without mutating source application logic.
+   - **`add-logging`**: Observability instrumenter that automatically injects structured logging at crucial breakpoints (function entry/exit, exceptions, I/O boundaries, and guard clauses) while guaranteeing zero test regressions.
 3. **Intent Classification (`auto`)**:
-   - Classifies user intent into `fix`, `write-code`, or `write-tests` using a lightweight local model (`qwen2.5:0.5b`) or rule heuristics in under 200ms.
+   - Classifies user intent into `fix`, `write-code`, `write-tests`, or `add-logging` using a lightweight local model (`qwen2.5:0.5b`) or rule heuristics in under 200ms.
 4. **Local Isolated Sandbox**:
    - Clones remote repositories or mirrors local directories into an ephemeral temporary sandbox workspace (`.sandbox_venv`).
    - Installs target dependencies (`requirements.txt`, `pyproject.toml`, `setup.py`) and executes test runners natively without container overhead or cloud API keys.
@@ -200,7 +201,10 @@ python src/main.py --target ./my-project --objective "Add JWT token validation u
 # 3. Generate Test Suite
 python src/main.py --target ./my-project --objective "Add edge case unit tests for parse_json_payload" --mode write-tests
 
-# 4. Interactive Mode with Git Diff Gate
+# 4. Automated Logging Instrumentation
+python src/main.py --target ./my-project --objective "Add structured logging to all public functions" --mode add-logging
+
+# 5. Interactive Mode with Git Diff Gate
 python src/main.py --target ./my-project --objective "Resolve race condition in worker pool" --interactive
 ```
 
@@ -218,7 +222,7 @@ $env:PYTHONPATH="."; .\.venv\Scripts\pytest tests -v
 PYTHONPATH=. pytest tests -v
 ```
 
-All 17 harness pipeline, workspace isolation, remote PR builder, and GitHub publisher tests will run in `< 1.0s`.
+All 20 harness pipeline, logging instrumentation, workspace isolation, remote PR builder, and GitHub publisher tests will run in `< 1.0s`.
 
 ---
 

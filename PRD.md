@@ -123,7 +123,7 @@ Traditional AI code generation agents rely on fragile multi-turn tool-calling lo
 ## 6. Functional Requirements
 
 ### FR-1: Intent Classification
-- **FR-1.1**: System shall detect intent mode (`fix`, `write-code`, `write-tests`) automatically when `--mode auto` is selected.
+- **FR-1.1**: System shall detect intent mode (`fix`, `write-code`, `write-tests`, `add-logging`) automatically when `--mode auto` is selected.
 - **FR-1.2**: Intent classification shall execute via a local lightweight model (`qwen2.5:0.5b`) with an automated rule-based regex fallback for speed and resilience.
 
 ### FR-2: Workspace & Environment Isolation
@@ -146,7 +146,12 @@ Traditional AI code generation agents rely on fragile multi-turn tool-calling lo
   - Generate test suite for existing codebase.
   - Prohibit modification of source code.
   - All generated tests must pass on existing code.
-- **FR-3.5 (Backtracking & Diagnostics)**:
+- **FR-3.5 (Add-Logging Mode Contract)**:
+  - Analyze target source files to detect public function/class boundaries, exception handlers, I/O transitions, and guard clauses.
+  - Inject idiomatic structured logging statements (`logger.info`, `logger.error(..., exc_info=True)`).
+  - Strictly forbid logging secrets, sensitive credentials, or spamming inner loops.
+  - Assert that all existing test suites pass cleanly (**Pass-to-Pass**) with zero business logic alterations.
+- **FR-3.6 (Backtracking & Diagnostics)**:
   - On failure, the harness must revert the sandbox to baseline commit (`git checkout -- .` and `git clean -fd`).
   - Runner error outputs (`stdout` and `stderr`) must be fed into the next prompt context.
 

@@ -75,10 +75,10 @@ def get_user_inputs() -> tuple[str, str, RunnerMode, bool]:
     print("\n  [*] Analyzing intent...")
     detected_mode = classify_intent(objective)
     print(f"  Detected Mode: {detected_mode.value.upper()}")
-    print("  Press Enter to accept, or type [fix / write-code / write-tests]:")
+    print("  Press Enter to accept, or type [fix / write-code / write-tests / add-logging]:")
     override = input("  Mode override: ").strip().lower()
-    if override in ("fix", "write-code", "write-tests"):
-        mode = RunnerMode(override)
+    if override in ("fix", "write-code", "write-tests", "add-logging", "log"):
+        mode = RunnerMode.ADD_LOGGING if override == "log" else RunnerMode(override)
     else:
         mode = detected_mode
 
