@@ -246,6 +246,14 @@ class HarnessRunner:
                 return False, "No logging statements (logger.info/error, etc.) were added in diff."
             return True, "Substantive structured logging instrumentation detected."
 
+        if self.mode == RunnerMode.VISUALIZE:
+            has_arch = any("architecture.md" in f.lower() or "architecture" in f.lower() for f in modified_files)
+            if not has_arch:
+                return False, "ARCHITECTURE.md file was not generated."
+            if "```mermaid" not in diff_text:
+                return False, "ARCHITECTURE.md is missing Mermaid visual diagrams."
+            return True, "Substantive visual architecture documentation and diagrams generated."
+
         # FIX mode
         only_tests = all(
             Path(f).name.startswith("test_") or Path(f).name.endswith("_test.py") or "test" in Path(f).parts
@@ -297,6 +305,8 @@ class HarnessRunner:
             return self._run_write_tests_pipeline(bug_objective)
         elif self.mode == RunnerMode.ADD_LOGGING:
             return self._run_add_logging_pipeline(bug_objective)
+        elif self.mode == RunnerMode.VISUALIZE:
+            return self._run_visualize_pipeline(bug_objective)
         else:
             return self._run_fix_pipeline(bug_objective, initial_check)
 
@@ -643,4 +653,70 @@ class HarnessRunner:
                 self.git_tools.reset_to_baseline()
 
         return False, f"Logging instrumentation bounded: Failed after {self.max_attempts} attempts."
+
+    # -------------------------------------------------------------------------
+    # PIPELINE 5: VISUAL ARCHITECTURE & CODE FLOW MIND MAP GENERATOR
+    # -------------------------------------------------------------------------
+    def _run_visualize_pipeline(self, objective: str) -> tuple[bool, str]:
+        from src.harness.visualizer import build_repository_inventory, format_inventory_for_prompt
+
+        inventory = build_repository_inventory(self.repo_path)
+        inventory_summary = format_inventory_for_prompt(inventory)
+        sources = _collect_workspace_source_files(self.repo_path, max_files=10)
+
+        for attempt in range(1, self.max_attempts + 1):
+            print("\n=======================================================")
+            print(f"[>] Macro Attempt {attempt}/{self.max_attempts} (Mode: VISUALIZE)")
+            print("=======================================================")
+
+            prompt = (
+                f"You are a Principal Software Architect and Technical Visualizer governed by an automated harness.\n"
+                f"Objective: {objective}\n\n"
+                f"Repository AST & Structural Inventory:\n{inventory_summary}\n\n"
+                f"Key File Samples:\n{self._format_source_files(sources)}\n\n"
+                f"Task: Generate a comprehensive, beautiful visual architecture document named `ARCHITECTURE.md`.\n"
+                f"CRITICAL VISUALIZATION INVARIANTS:\n"
+                f"1. You MUST include valid GitHub-flavored Mermaid.js diagrams:\n"
+                f"   - Section 1: System Architecture Diagram (```mermaid graph TD ... ```) showing Entrypoints -> Core Services -> Storage/IO.\n"
+                f"   - Section 2: Component Mind Map (```mermaid mindmap ... ```) organizing components into functional clusters.\n"
+                f"   - Section 3: Runtime Execution Flow (```mermaid sequenceDiagram ... ```) tracing a request or execution path.\n"
+                f"2. Include a Component Breakdown Table describing each major module's responsibility.\n"
+                f"3. DO NOT modify any existing source files or test files. Only create `ARCHITECTURE.md`.\n\n"
+                f"Output format:\n"
+                f"FILE: ARCHITECTURE.md\n"
+                f"```markdown\n"
+                f"<complete visual architecture report>\n"
+                f"```\n"
+            )
+
+            print("  [*] Requesting visual architecture and diagrams from model...")
+            resp = self._call_model(prompt)
+            extracted = _extract_code_files(resp, default_filename="ARCHITECTURE.md")
+
+            if not extracted:
+                print("  [!] Could not parse ARCHITECTURE.md from model output. Retrying...")
+                continue
+
+            for p, content in extracted:
+                self.git_tools.write_file(p, content)
+                print(f"  [+] Generated: {p}")
+
+            if not self._interactive_gate():
+                continue
+
+            diff_res = self.git_tools.git_diff()
+            diff_text = diff_res.get("diff", "")
+            is_valid, reason = self._is_valid_remediation_diff(diff_text)
+
+            if is_valid:
+                print("\n[OK] GOAL ACHIEVED: Visual architecture & mind map generated cleanly!")
+                return True, f"Visual Architecture Succeeded on Attempt {attempt}.\n\nGenerated Patch:\n{diff_text}"
+            else:
+                print(f"  [!] Visual output rejected: {reason}")
+                if attempt < self.max_attempts:
+                    print("  [i] Backtracking to clean baseline before next attempt...")
+                    self.git_tools.reset_to_baseline()
+
+        return False, f"Architecture visualization bounded: Failed after {self.max_attempts} attempts."
+
 

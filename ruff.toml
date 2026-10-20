@@ -6,3 +6,4 @@ select = ["E", "F", "W"]
 [lint.per-file-ignores]
 "tests/*" = ["ALL"]
 "evals/*" = ["ALL"]
+

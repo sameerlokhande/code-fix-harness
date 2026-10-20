@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/sameerlokhande/code-fix-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/sameerlokhande/code-fix-harness/actions)
 [![Python Version](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
-[![Test Suite](https://img.shields.io/badge/tests-20%20passed-brightgreen.svg)]()
+[![Test Suite](https://img.shields.io/badge/tests-24%20passed-brightgreen.svg)]()
 [![Code Style: Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Architecture](https://img.shields.io/badge/architecture-Harness%20Engineering-orange.svg)]()
 [![Polyglot](https://img.shields.io/badge/languages-Python%20%7C%20Node%20%7C%20Rust%20%7C%20Go-blueviolet.svg)]()
@@ -21,13 +21,14 @@
      - **JavaScript / TypeScript**: `npm test`
      - **Rust**: `cargo test`
      - **Go**: `go test ./...`
-2. **Four Governed Execution Modes**:
+2. **Five Governed Execution Modes**:
    - **`fix`**: Autonomous bug diagnosis and remediation. Generates a reproducible unit test, asserts failure on the baseline (**Fail-to-Pass**), implements the minimal fix, verifies full regression suites (**Pass-to-Pass**), and strips ephemeral reproduction tests so only true fixes are applied.
    - **`write-code`**: Dual-generation of implementation code and verification suites from natural language objectives, verified against an isolated test runner.
    - **`write-tests`**: Codebase analysis that crafts comprehensive unit and edge-case test suites without mutating source application logic.
    - **`add-logging`**: Observability instrumenter that automatically injects structured logging at crucial breakpoints (function entry/exit, exceptions, I/O boundaries, and guard clauses) while guaranteeing zero test regressions.
+   - **`visualize`**: Codebase visualizer and architect that generates an interactive `ARCHITECTURE.md` complete with Mermaid.js architecture graphs, component mind maps, and execution flow diagrams.
 3. **Intent Classification (`auto`)**:
-   - Classifies user intent into `fix`, `write-code`, `write-tests`, or `add-logging` using a lightweight local model (`qwen2.5:0.5b`) or rule heuristics in under 200ms.
+   - Classifies user intent into `fix`, `write-code`, `write-tests`, `add-logging`, or `visualize` using a lightweight local model (`qwen2.5:0.5b`) or rule heuristics in under 200ms.
 4. **Local Isolated Sandbox**:
    - Clones remote repositories or mirrors local directories into an ephemeral temporary sandbox workspace (`.sandbox_venv`).
    - Installs target dependencies (`requirements.txt`, `pyproject.toml`, `setup.py`) and executes test runners natively without container overhead or cloud API keys.
@@ -223,7 +224,10 @@ python src/main.py --target ./my-project --objective "Add edge case unit tests f
 # 4. Automated Logging Instrumentation
 python src/main.py --target ./my-project --objective "Add structured logging to all public functions" --mode add-logging
 
-# 5. Interactive Mode with Git Diff Gate
+# 5. Visual Architecture & Mind Map Generator
+python src/main.py --target ./my-project --objective "Generate architecture diagram and code flow mind map" --mode visualize
+
+# 6. Interactive Mode with Git Diff Gate
 python src/main.py --target ./my-project --objective "Resolve race condition in worker pool" --interactive
 ```
 
@@ -241,7 +245,7 @@ $env:PYTHONPATH="."; .\.venv\Scripts\pytest tests -v
 PYTHONPATH=. pytest tests -v
 ```
 
-All 20 harness pipeline, logging instrumentation, workspace isolation, remote PR builder, and GitHub publisher tests will run in `< 1.0s`.
+All 24 harness pipeline, visualization, logging, workspace isolation, remote PR builder, and GitHub publisher tests will run in `< 1.0s`.
 
 ---
 

@@ -24,20 +24,22 @@ class RunnerMode(str, Enum):
     WRITE_CODE = "write-code"
     WRITE_TESTS = "write-tests"
     ADD_LOGGING = "add-logging"
+    VISUALIZE = "visualize"
 
 
 _CLASSIFICATION_PROMPT = """You are an intent classification assistant for an autonomous software engineering harness.
-Given a user's objective or prompt, classify it into exactly one of these 4 modes:
+Given a user's objective or prompt, classify it into exactly one of these 5 modes:
 
 - fix: Fixing bugs, troubleshooting broken code, resolving test failures, making existing features work correctly.
 - write-code: Implementing a new module, creating new functions, building features from scratch.
 - write-tests: Writing unit/integration tests for existing code, increasing test coverage, creating test suites.
 - add-logging: Adding logging, telemetry, tracing, or logger statements to existing functions/classes.
+- visualize: Generating architecture diagrams, code flow mind maps, system structure documentation, or dependency charts.
 
 Objective:
 {objective}
 
-Reply with ONLY ONE word: 'fix', 'write-code', 'write-tests', or 'add-logging'.
+Reply with ONLY ONE word: 'fix', 'write-code', 'write-tests', 'add-logging', or 'visualize'.
 """
 
 
@@ -83,6 +85,11 @@ def classify_intent(objective: str, model_name: str | None = None, use_llm: bool
 
     cleaned = objective.strip().lower()
 
+    # Fast visualization keywords
+    visualize_keywords = [
+        "architecture", "mind map", "mindmap", "code flow", "diagram",
+        "visualize", "system design", "dependency graph", "flowchart"
+    ]
     # Fast logging keywords
     logging_keywords = [
         "log", "logs", "logging", "logger", "telemetry", "tracing",
@@ -104,6 +111,10 @@ def classify_intent(objective: str, model_name: str | None = None, use_llm: bool
         "repair", "failing", "remediation", "resolve", "patch", "issue"
     ]
 
+    # If prompt specifically asks to visualize / diagram architecture
+    if any(k in cleaned for k in ["architecture", "mind map", "mindmap", "code flow", "diagram", "visualize", "dependency graph"]):
+        return RunnerMode.VISUALIZE
+
     # If prompt specifically asks to add logs
     if any(k in cleaned for k in ["add log", "add logs", "add logging", "put log", "put logs", "insert log", "insert logs", "write log", "write logs", "enable logging"]):
         return RunnerMode.ADD_LOGGING
@@ -113,11 +124,14 @@ def classify_intent(objective: str, model_name: str | None = None, use_llm: bool
         return RunnerMode.WRITE_TESTS
 
     # Check matches
+    has_vis = any(k in cleaned for k in visualize_keywords)
     has_log = any(k in cleaned for k in logging_keywords)
     has_test = any(k in cleaned for k in test_keywords)
     has_code = any(k in cleaned for k in code_keywords)
     has_fix = any(k in cleaned for k in fix_keywords)
 
+    if has_vis and not has_fix:
+        return RunnerMode.VISUALIZE
     if has_log and not has_fix:
         return RunnerMode.ADD_LOGGING
     if has_fix:
@@ -142,7 +156,9 @@ def classify_intent(objective: str, model_name: str | None = None, use_llm: bool
             options={"temperature": 0.0},
         )
         content = response.get("message", {}).get("content", "").strip().lower()
-        if "log" in content:
+        if "visual" in content or "architect" in content or "map" in content or "diagram" in content:
+            return RunnerMode.VISUALIZE
+        elif "log" in content:
             return RunnerMode.ADD_LOGGING
         elif "write-test" in content or "test" in content:
             return RunnerMode.WRITE_TESTS
