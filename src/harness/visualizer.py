@@ -15,6 +15,32 @@ _IGNORE_DIRS = {
 }
 
 
+def sanitize_mermaid_diagram(code: str) -> str:
+    """Sanitize raw LLM Mermaid diagram code so it compiles without Mermaid syntax errors."""
+    if not code or not code.strip():
+        return 'graph TD\n  Client["Client / User"] --> Core["Application Logic"]'
+
+    lines = code.strip().splitlines()
+    clean_lines = []
+
+    # Check if first line has valid diagram directive
+    first_line = lines[0].strip() if lines else ""
+    valid_directives = ("graph", "flowchart", "mindmap", "sequenceDiagram", "classDiagram", "erDiagram")
+    if not any(first_line.startswith(vd) for vd in valid_directives):
+        clean_lines.append("graph TD")
+
+    for line in lines:
+        # Normalize common syntax errors in graph diagrams (e.g. unquoted spaces or slashes in node names)
+        # Fix unquoted nodes like `Data/IO Layers` or `Core Services` when used with arrows
+        fixed_line = line
+        if "-->" in line or "---" in line or "-.->" in line:
+            # Replace `Data/IO Layers` or multi-word targets that lack quotes/brackets
+            fixed_line = re.sub(r"-->\s*([a-zA-Z0-9_\s/]+)\s*$", lambda m: f'--> id_{re.sub(r"[^a-zA-Z0-9]", "_", m.group(1).strip())}["{m.group(1).strip()}"]' if "[" not in m.group(1) and " " in m.group(1) else m.group(0), fixed_line)
+        clean_lines.append(fixed_line)
+
+    return "\n".join(clean_lines)
+
+
 def build_repository_inventory(repo_path: Path, max_files: int = 40) -> dict[str, Any]:
     """Scan directory tree, extract Python/JS/TS imports, classes, and function signatures."""
     repo_path = repo_path.resolve()
@@ -64,7 +90,6 @@ def build_repository_inventory(repo_path: Path, max_files: int = 40) -> dict[str
             except Exception:
                 pass
         else:
-            # Simple regex parser for JS/TS/Go imports
             try:
                 text = file_path.read_text(encoding="utf-8", errors="ignore")
                 js_imports = re.findall(r"(?:import|from)\s+['\"]([^'\"]+)['\"]", text)
@@ -107,9 +132,13 @@ def generate_interactive_html(markdown_content: str, repo_name: str = "Repositor
     """Extract Mermaid diagrams and component tables from markdown and compile a standalone interactive HTML dashboard."""
     # Extract mermaid blocks
     mermaid_blocks = re.findall(r"```mermaid\s*\r?\n([\s\S]*?)```", markdown_content)
-    arch_diagram = mermaid_blocks[0].strip() if len(mermaid_blocks) > 0 else "graph TD\n  Client --> Core"
-    mindmap_diagram = mermaid_blocks[1].strip() if len(mermaid_blocks) > 1 else "mindmap\n  root((System))\n    Core\n    Data"
-    seq_diagram = mermaid_blocks[2].strip() if len(mermaid_blocks) > 2 else ""
+    raw_arch = mermaid_blocks[0].strip() if len(mermaid_blocks) > 0 else "graph TD\n  Client[\"Client / User\"] --> Core[\"Application Logic\"]"
+    raw_mindmap = mermaid_blocks[1].strip() if len(mermaid_blocks) > 1 else "mindmap\n  root((System))\n    Core\n    Data"
+    raw_seq = mermaid_blocks[2].strip() if len(mermaid_blocks) > 2 else ""
+
+    arch_diagram = sanitize_mermaid_diagram(raw_arch)
+    mindmap_diagram = sanitize_mermaid_diagram(raw_mindmap)
+    seq_diagram = sanitize_mermaid_diagram(raw_seq) if raw_seq else ""
 
     # Extract markdown tables if present
     table_match = re.search(r"(\|[\s\S]+?\|(?:\r?\n\|[\s\S]+?\|)+)", markdown_content)
@@ -131,7 +160,7 @@ def generate_interactive_html(markdown_content: str, repo_name: str = "Repositor
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AutoFixer Visual Architecture — {html.escape(repo_name)}</title>
-  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.0/dist/mermaid.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"></script>
   <style>
     :root {{
@@ -247,17 +276,18 @@ def generate_interactive_html(markdown_content: str, repo_name: str = "Repositor
     }}
     .btn:hover {{ background: rgba(255, 255, 255, 0.16); }}
     .diagram-canvas {{
-      min-height: 520px;
+      min-height: 540px;
       width: 100%;
       display: flex;
       align-items: center;
       justify-content: center;
       overflow: hidden;
-      background: rgba(10, 15, 29, 0.6);
+      background: #0B1120;
       border-radius: 10px;
-      border: 1px dashed rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 1rem;
     }}
-    .diagram-canvas svg {{ width: 100%; height: 500px; }}
+    .diagram-canvas svg {{ width: 100%; max-height: 520px; }}
     .data-table {{
       width: 100%;
       border-collapse: collapse;
@@ -275,6 +305,15 @@ def generate_interactive_html(markdown_content: str, repo_name: str = "Repositor
       background: rgba(30, 41, 59, 0.5);
     }}
     .data-table tr:hover td {{ background: rgba(255, 255, 255, 0.02); }}
+    .fallback-code {{
+      background: rgba(0,0,0,0.4);
+      padding: 1rem;
+      border-radius: 8px;
+      font-family: monospace;
+      color: #F87171;
+      font-size: 0.85rem;
+      white-space: pre-wrap;
+    }}
     footer {{
       text-align: center;
       padding: 1.5rem;
@@ -309,15 +348,15 @@ def generate_interactive_html(markdown_content: str, repo_name: str = "Repositor
         <div class="diagram-controls">
           <h3>System Architecture Diagram</h3>
           <div class="btn-group">
-            <button class="btn" onclick="zoomIn('svg-arch')">➕ Zoom In</button>
-            <button class="btn" onclick="zoomOut('svg-arch')">➖ Zoom Out</button>
-            <button class="btn" onclick="resetZoom('svg-arch')">↺ Reset</button>
+            <button class="btn" onclick="zoomIn('canvas-arch')">➕ Zoom In</button>
+            <button class="btn" onclick="zoomOut('canvas-arch')">➖ Zoom Out</button>
+            <button class="btn" onclick="resetZoom('canvas-arch')">↺ Reset</button>
           </div>
         </div>
         <div class="diagram-canvas" id="canvas-arch">
-          <pre class="mermaid" id="svg-arch">
-{arch_diagram}
-          </pre>
+          <div class="mermaid" id="svg-arch">
+{html.escape(arch_diagram)}
+          </div>
         </div>
       </div>
     </div>
@@ -328,15 +367,15 @@ def generate_interactive_html(markdown_content: str, repo_name: str = "Repositor
         <div class="diagram-controls">
           <h3>Component & Layer Mind Map</h3>
           <div class="btn-group">
-            <button class="btn" onclick="zoomIn('svg-mindmap')">➕ Zoom In</button>
-            <button class="btn" onclick="zoomOut('svg-mindmap')">➖ Zoom Out</button>
-            <button class="btn" onclick="resetZoom('svg-mindmap')">↺ Reset</button>
+            <button class="btn" onclick="zoomIn('canvas-mindmap')">➕ Zoom In</button>
+            <button class="btn" onclick="zoomOut('canvas-mindmap')">➖ Zoom Out</button>
+            <button class="btn" onclick="resetZoom('canvas-mindmap')">↺ Reset</button>
           </div>
         </div>
         <div class="diagram-canvas" id="canvas-mindmap">
-          <pre class="mermaid" id="svg-mindmap">
-{mindmap_diagram}
-          </pre>
+          <div class="mermaid" id="svg-mindmap">
+{html.escape(mindmap_diagram)}
+          </div>
         </div>
       </div>
     </div>
@@ -347,15 +386,15 @@ def generate_interactive_html(markdown_content: str, repo_name: str = "Repositor
         <div class="diagram-controls">
           <h3>Runtime Execution Sequence Flow</h3>
           <div class="btn-group">
-            <button class="btn" onclick="zoomIn('svg-seq')">➕ Zoom In</button>
-            <button class="btn" onclick="zoomOut('svg-seq')">➖ Zoom Out</button>
-            <button class="btn" onclick="resetZoom('svg-seq')">↺ Reset</button>
+            <button class="btn" onclick="zoomIn('canvas-seq')">➕ Zoom In</button>
+            <button class="btn" onclick="zoomOut('canvas-seq')">➖ Zoom Out</button>
+            <button class="btn" onclick="resetZoom('canvas-seq')">↺ Reset</button>
           </div>
         </div>
         <div class="diagram-canvas" id="canvas-seq">
-          <pre class="mermaid" id="svg-seq">
-{seq_diagram}
-          </pre>
+          <div class="mermaid" id="svg-seq">
+{html.escape(seq_diagram)}
+          </div>
         </div>
       </div>
     </div>''' if seq_diagram else ''}
@@ -377,14 +416,16 @@ def generate_interactive_html(markdown_content: str, repo_name: str = "Repositor
 
   <script>
     mermaid.initialize({{
-      startOnLoad: true,
+      startOnLoad: false,
+      securityLevel: 'loose',
       theme: 'dark',
+      flowchart: {{ htmlLabels: true, curve: 'basis' }},
       themeVariables: {{
-        primaryColor: '#3B82F6',
+        primaryColor: '#2563EB',
         primaryTextColor: '#FFFFFF',
         primaryBorderColor: '#60A5FA',
         lineColor: '#93C5FD',
-        secondaryColor: '#8B5CF6',
+        secondaryColor: '#7C3AED',
         tertiaryColor: '#1E293B',
         background: '#0B1120'
       }}
@@ -392,32 +433,45 @@ def generate_interactive_html(markdown_content: str, repo_name: str = "Repositor
 
     const panZoomInstances = {{}};
 
-    function initPanZoom(id) {{
+    function initPanZoom(canvasId) {{
       setTimeout(() => {{
-        const svg = document.querySelector('#' + id + ' svg');
-        if (svg && !panZoomInstances[id]) {{
-          panZoomInstances[id] = svgPanZoom(svg, {{
-            zoomEnabled: true,
-            controlIconsEnabled: false,
-            fit: true,
-            center: true,
-            minZoom: 0.4,
-            maxZoom: 5.0
-          }});
+        const svg = document.querySelector('#' + canvasId + ' svg');
+        if (svg && !panZoomInstances[canvasId]) {{
+          try {{
+            panZoomInstances[canvasId] = svgPanZoom(svg, {{
+              zoomEnabled: true,
+              controlIconsEnabled: false,
+              fit: true,
+              center: true,
+              minZoom: 0.3,
+              maxZoom: 6.0
+            }});
+          }} catch (e) {{
+            console.warn('panZoom not applicable to this SVG:', e);
+          }}
         }}
-      }}, 500);
+      }}, 300);
+    }}
+
+    async function renderAllMermaid() {{
+      try {{
+        await mermaid.run();
+        initPanZoom('canvas-arch');
+      }} catch (err) {{
+        console.error('Mermaid render error:', err);
+      }}
     }}
 
     function switchTab(tabKey) {{
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
       document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-      event.target.classList.add('active');
+      if (event && event.target) event.target.classList.add('active');
       const target = document.getElementById('tab-' + tabKey);
       if (target) {{
         target.classList.add('active');
-        if (tabKey === 'arch') initPanZoom('svg-arch');
-        if (tabKey === 'mindmap') initPanZoom('svg-mindmap');
-        if (tabKey === 'sequence') initPanZoom('svg-seq');
+        if (tabKey === 'arch') initPanZoom('canvas-arch');
+        if (tabKey === 'mindmap') initPanZoom('canvas-mindmap');
+        if (tabKey === 'sequence') initPanZoom('canvas-seq');
       }}
     }}
 
@@ -425,9 +479,7 @@ def generate_interactive_html(markdown_content: str, repo_name: str = "Repositor
     function zoomOut(id) {{ if (panZoomInstances[id]) panZoomInstances[id].zoomOut(); }}
     function resetZoom(id) {{ if (panZoomInstances[id]) {{ panZoomInstances[id].resetZoom(); panZoomInstances[id].center(); }} }}
 
-    window.addEventListener('DOMContentLoaded', () => {{
-      initPanZoom('svg-arch');
-    }});
+    window.addEventListener('DOMContentLoaded', renderAllMermaid);
   </script>
 </body>
 </html>

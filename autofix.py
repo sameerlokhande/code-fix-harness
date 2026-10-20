@@ -149,6 +149,15 @@ def main() -> int:
         print(f"\n[OK] Clean verified patch generated: {patch_file}")
 
         if not target_is_remote and local_source_path:
+            # If in visualize mode, copy ARCHITECTURE.html directly to user's folder
+            if mode == RunnerMode.VISUALIZE:
+                sandbox_html = sandbox_path / "ARCHITECTURE.html"
+                if sandbox_html.exists():
+                    dest_html = local_source_path / "ARCHITECTURE.html"
+                    import shutil
+                    shutil.copy2(sandbox_html, dest_html)
+                    print(f"[OK] Graphical interactive dashboard saved to: {dest_html}")
+
             print("-" * 65)
             choice = input(
                 f"Apply verified changes directly to '{local_source_path}'? [y/N]: "

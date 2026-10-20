@@ -694,14 +694,18 @@ class HarnessRunner:
                 f"Repository AST & Structural Inventory:\n{inventory_summary}\n\n"
                 f"Key File Samples:\n{self._format_source_files(sources)}\n\n"
                 f"Task: Generate a comprehensive, beautiful visual architecture document named `ARCHITECTURE.md`.\n"
-                f"CRITICAL VISUALIZATION INVARIANTS:\n"
+                f"CRITICAL VISUALIZATION INVARIANTS (STRICT MERMAID SYNTAX RULES):\n"
                 f"1. You MUST include valid GitHub-flavored Mermaid.js diagrams:\n"
-                f"   - Section 1: Detailed System Architecture Diagram with subgraphs and node styling: ```mermaid\\ngraph TD\\n...\\n``` showing User/Client -> Entrypoints -> Core Services -> Data/IO layers.\n"
-                f"   - Section 2: Component Mind Map: ```mermaid\\nmindmap\\n...\\n``` organizing packages, controllers, services, and utilities into functional clusters.\n"
-                f"   - Section 3: Runtime Execution Flow: ```mermaid\\nsequenceDiagram\\n...\\n``` tracing a complete user request from start to finish.\n"
+                f"   - Section 1: Detailed System Architecture Diagram using ```mermaid\\ngraph TD\\n...\\n``` showing User -> Entrypoints -> Core Services -> Data/IO layers.\n"
+                f"     * IMPORTANT: Every node name containing spaces, slashes, or special characters MUST have a single-word ID with quoted brackets, for example:\n"
+                f"       CoreServices[\"Core Services\"] --> DataIO[\"Data / IO Layer\"]\n"
+                f"       DO NOT write unquoted node names with spaces like `Core Services` or `Data/IO Layers` as that breaks Mermaid syntax.\n"
+                f"   - Section 2: Component Mind Map using ```mermaid\\nmindmap\\n...\\n``` organizing packages, controllers, services, and utilities into functional clusters.\n"
+                f"   - Section 3: Runtime Execution Flow using ```mermaid\\nsequenceDiagram\\n...\\n``` tracing a complete user request from start to finish.\n"
+                f"     * Use single-word participant aliases if needed: `participant CS as Core Services`.\n"
                 f"2. Include a Component Breakdown Table describing each module's role.\n"
                 f"3. DO NOT modify any existing source files or test files. Only create `ARCHITECTURE.md`.\n\n"
-                f"CRITICAL INSTRUCTION FOR OUTPUT: Return the raw content of ARCHITECTURE.md directly starting with `# System Architecture`, and ensure all Mermaid code blocks (```mermaid) are fully detailed with real component names from the inventory.\n"
+                f"CRITICAL INSTRUCTION FOR OUTPUT: Return the raw content of ARCHITECTURE.md directly starting with `# System Architecture`, and ensure all Mermaid node IDs are valid without spaces or slashes.\n"
             )
 
             print("  [*] Requesting visual architecture and diagrams from model...")
