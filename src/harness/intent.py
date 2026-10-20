@@ -68,7 +68,7 @@ def _resolve_available_model(preferred_model: str | None = None) -> str | None:
 
         # Fallback to any non-embedding model
         for m in installed_models:
-            if not m.startswith("nomic") and not "embed" in m:
+            if not m.startswith("nomic") and "embed" not in m:
                 return m
     except Exception as exc:
         log.warning("Could not list local Ollama models: %s", exc)

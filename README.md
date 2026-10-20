@@ -1,10 +1,13 @@
 # AutoFixer — Polyglot Autonomous Code Engineering & Verification Harness
 
+[![CI](https://github.com/sameerlokhande/code-fix-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/sameerlokhande/code-fix-harness/actions)
 [![Python Version](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
-[![Test Suite](https://img.shields.io/badge/tests-17%20passed-brightgreen.svg)]()
+[![Test Suite](https://img.shields.io/badge/tests-20%20passed-brightgreen.svg)]()
+[![Code Style: Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Architecture](https://img.shields.io/badge/architecture-Harness%20Engineering-orange.svg)]()
 [![Polyglot](https://img.shields.io/badge/languages-Python%20%7C%20Node%20%7C%20Rust%20%7C%20Go-blueviolet.svg)]()
 [![License](https://img.shields.io/badge/license-MIT-green.svg)]()
+
 
 **AutoFixer** is an autonomous software engineering and remediation system governed by modern **AI Harness Engineering** principles. Rather than relying on fragile multi-turn conversational tool-calling or subjective model self-reporting (*"I fixed it!"*), AutoFixer enforces deterministic execution pipelines, rigorous **Fail-to-Pass & Pass-to-Pass** contracts, ephemeral sandbox test isolation, and zero-token overhead test execution.
 
@@ -169,13 +172,29 @@ pip install -r requirements.txt
 
 ---
 
-### 4. Usage
+### 3. Usage
 
-#### A. Interactive Wizard (Recommended)
+#### ⚡ Instant Recruiter Showcase Demo (Zero Setup Required)
+Want to evaluate the complete autonomous verification harness in **10 seconds without installing Ollama or downloading models**? Run:
+```bash
+python autofix.py --demo
+```
+This runs a self-contained demonstration on a mock defect, executing:
+- Automated Intent Classification (`fix` mode)
+- Ephemeral Sandboxing setup
+- **Fail-to-Pass Verification Gate**: Asserts that reproduction test fails against baseline code
+- **Remediation Synthesis**: Injects the targeted fix into the source module
+- **Pass-to-Pass Regression Check**: Executes full test suite with **Exit Code 0**
+- Colorized unified diff preview and simulated GitHub PR deployment
+
+---
+
+#### A. Interactive Wizard (Autonomous & Governed)
 Launch the interactive terminal assistant:
 ```bash
 python autofix.py
 ```
+
 **Interactive Walkthrough:**
 1. Enter target path (e.g., `D:\my-project` or `https://github.com/org/repo.git`).
 2. Enter your objective (e.g., *"Fix division by zero and add subtract method in calculate.py"*).

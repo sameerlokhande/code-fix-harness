@@ -208,7 +208,6 @@ class GitHubPublisher:
             return False, err_msg, None
 
         html_url = repo_data.get("html_url", f"https://github.com/{username}/{repo_name}")
-        clone_url = repo_data.get("clone_url", f"https://github.com/{username}/{repo_name}.git")
 
         # 5. Initialize git in local folder if needed
         is_git_repo = (local_path / ".git").exists()
@@ -270,7 +269,7 @@ class GitHubPublisher:
         subprocess.run(["git", "remote", "set-url", "origin", clean_url], cwd=str(local_path), capture_output=True, check=False)
 
         if push_res.returncode == 0:
-            return True, f"Project successfully published to GitHub!", html_url
+            return True, "Project successfully published to GitHub!", html_url
         else:
             err = (push_res.stderr or push_res.stdout).strip()
             # Redact token if present in error message

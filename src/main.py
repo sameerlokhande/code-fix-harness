@@ -125,6 +125,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Enable DEBUG-level logging output",
     )
+    parser.add_argument(
+        "--demo",
+        action="store_true",
+        help="Run interactive recruiter showcase demo in 10 seconds",
+    )
     return parser
 
 
@@ -156,6 +161,10 @@ def prompt_user_inputs(target: str | None, objective: str | None) -> tuple[str, 
 def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
+
+    if args.demo:
+        from src.harness.demo import run_demo
+        return run_demo()
 
     _configure_logging(verbose=args.verbose)
     log = logging.getLogger(__name__)

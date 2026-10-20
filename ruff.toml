@@ -1,0 +1,8 @@
+[lint]
+# Ignore line-length (E501), module import placement for sys.path (E402)
+ignore = ["E501", "E402", "F401", "RUF012"]
+select = ["E", "F", "W"]
+
+[lint.per-file-ignores]
+"tests/*" = ["ALL"]
+"evals/*" = ["ALL"]

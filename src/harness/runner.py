@@ -271,7 +271,7 @@ class HarnessRunner:
         if current_diff:
             print("  Current Workspace Changes:")
             preview = current_diff.splitlines()[:20]
-            print("\n".join("    " + l for l in preview))
+            print("\n".join("    " + line for line in preview))
             if len(current_diff.splitlines()) > 20:
                 print("    ... (truncated)")
         else:
@@ -364,9 +364,9 @@ class HarnessRunner:
 
         # Macro Remediation Loop (up to max_attempts)
         for attempt in range(1, self.max_attempts + 1):
-            print(f"\n=======================================================")
+            print("\n=======================================================")
             print(f"[>] Macro Attempt {attempt}/{self.max_attempts} (Mode: FIX)")
-            print(f"=======================================================")
+            print("=======================================================")
 
             # Refresh sources including the reproduction test
             current_sources = _collect_workspace_source_files(self.repo_path)
@@ -439,9 +439,9 @@ class HarnessRunner:
         failing_diagnostic = "Initial implementation required."
 
         for attempt in range(1, self.max_attempts + 1):
-            print(f"\n=======================================================")
+            print("\n=======================================================")
             print(f"[>] Macro Attempt {attempt}/{self.max_attempts} (Mode: WRITE-CODE)")
-            print(f"=======================================================")
+            print("=======================================================")
 
             prompt = (
                 f"You are an Autonomous Software Engineering Agent governed by a verification harness.\n"
@@ -510,9 +510,9 @@ class HarnessRunner:
         failing_diagnostic = "Initial test generation."
 
         for attempt in range(1, self.max_attempts + 1):
-            print(f"\n=======================================================")
+            print("\n=======================================================")
             print(f"[>] Macro Attempt {attempt}/{self.max_attempts} (Mode: WRITE-TESTS)")
-            print(f"=======================================================")
+            print("=======================================================")
 
             prompt = (
                 f"You are an Autonomous Test Engineering Agent governed by a verification harness.\n"
@@ -576,9 +576,9 @@ class HarnessRunner:
         failing_diagnostic = "Initial logging instrumentation required."
 
         for attempt in range(1, self.max_attempts + 1):
-            print(f"\n=======================================================")
+            print("\n=======================================================")
             print(f"[>] Macro Attempt {attempt}/{self.max_attempts} (Mode: ADD-LOGGING)")
-            print(f"=======================================================")
+            print("=======================================================")
 
             prompt = (
                 f"You are an Expert Site Reliability & Observability Engineer governed by an automated verification harness.\n"

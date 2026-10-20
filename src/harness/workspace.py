@@ -233,7 +233,7 @@ class WorkspaceManager:
         except Exception as exc:
             log.warning("Could not append to .git/info/exclude: %s", exc)
 
-        print(f"  [*] Provisioning local sandbox venv...")
+        print("  [*] Provisioning local sandbox venv...")
         log.info("Creating sandbox venv at: %s", venv_path)
 
         try:
@@ -287,7 +287,7 @@ class WorkspaceManager:
                 check=False,
             )
             log.info("Sandbox venv ready with Python: %s", self.sandbox_python)
-            print(f"  [OK] Sandbox venv ready.")
+            print("  [OK] Sandbox venv ready.")
 
         except Exception as exc:
             log.warning("Venv initialization exception (%s), falling back to host python", exc)

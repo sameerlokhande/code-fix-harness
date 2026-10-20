@@ -18,6 +18,7 @@ if str(_ROOT_DIR) not in sys.path:
 
 from src.harness.intent import RunnerMode, classify_intent
 from src.harness.runner import HarnessRunner
+from src.harness.ui import print_banner, print_pipeline_card, print_summary_card
 from src.harness.workspace import WorkspaceError, WorkspaceManager
 
 
@@ -26,6 +27,11 @@ def is_git_url(target: str) -> bool:
 
 
 def get_user_inputs() -> tuple[str, str, RunnerMode, bool]:
+    # Check if recruiter demo flag is passed
+    if "--demo" in sys.argv:
+        from src.harness.demo import run_demo
+        sys.exit(run_demo())
+
     # Check if command line arguments were provided: autofix.py <target> <objective> [mode]
     if len(sys.argv) >= 3:
         target = sys.argv[1].strip()
@@ -38,13 +44,13 @@ def get_user_inputs() -> tuple[str, str, RunnerMode, bool]:
             mode = RunnerMode(mode_str)
         return target, objective, mode, interactive
 
-    print("\n" + "=" * 65)
-    print(" [*] AutoFixer: Autonomous Polyglot Engineering & Verification")
-    print("=" * 65)
+    print_banner()
     print("Provide either:")
     print("  - GitHub URL (e.g. https://github.com/user/repo.git)")
     print("  - Local Folder Path (e.g. ./my-project or ~/projects/api)")
+    print("  - Or run: 'python autofix.py --demo' for an instant recruiter showcase!")
     print("-" * 65)
+
 
     target = ""
     while not target:
@@ -119,19 +125,22 @@ def main() -> int:
 
         success, summary = runner.run(bug_objective=objective)
 
-        print("\n" + "=" * 65)
-        print("EXECUTION RESULT")
-        print("=" * 65)
-        print(summary)
-
-        if not success:
-            print("\n[X] Verification failed to satisfy acceptance criteria within budget.")
-            return 1
-
         patch_file = Path("remediation.patch").resolve()
         # In FIX mode, ephemeral tests created in sandbox are not added to patch or copied to target repo
         keep_test_files = (mode != RunnerMode.FIX)
-        workspace.export_patch(patch_file, keep_test_files=keep_test_files)
+        if success:
+            workspace.export_patch(patch_file, keep_test_files=keep_test_files)
+
+        print_summary_card(
+            success=success,
+            mode=mode.value,
+            summary=summary,
+            patch_path=str(patch_file) if success else None,
+        )
+
+        if not success:
+            return 1
+
         print(f"\n[OK] Clean verified patch generated: {patch_file}")
 
         if not target_is_remote and local_source_path:
