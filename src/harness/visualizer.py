@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import html
 from pathlib import Path
 import re
 from typing import Any
@@ -101,3 +102,333 @@ def format_inventory_for_prompt(inventory: dict[str, Any]) -> str:
     lines.append(", ".join(inventory["tests"][:10]) or "(None detected)")
     return "\n".join(lines)
 
+
+def generate_interactive_html(markdown_content: str, repo_name: str = "Repository") -> str:
+    """Extract Mermaid diagrams and component tables from markdown and compile a standalone interactive HTML dashboard."""
+    # Extract mermaid blocks
+    mermaid_blocks = re.findall(r"```mermaid\s*\r?\n([\s\S]*?)```", markdown_content)
+    arch_diagram = mermaid_blocks[0].strip() if len(mermaid_blocks) > 0 else "graph TD\n  Client --> Core"
+    mindmap_diagram = mermaid_blocks[1].strip() if len(mermaid_blocks) > 1 else "mindmap\n  root((System))\n    Core\n    Data"
+    seq_diagram = mermaid_blocks[2].strip() if len(mermaid_blocks) > 2 else ""
+
+    # Extract markdown tables if present
+    table_match = re.search(r"(\|[\s\S]+?\|(?:\r?\n\|[\s\S]+?\|)+)", markdown_content)
+    table_html = "<p class='dim'>No component table detected.</p>"
+    if table_match:
+        raw_table = table_match.group(1).strip().splitlines()
+        rows = [r.strip().strip("|").split("|") for r in raw_table if not re.match(r"^\s*\|?\s*:?-+:?\s*\|?", r)]
+        if rows:
+            header_cells = "".join(f"<th>{html.escape(c.strip())}</th>" for c in rows[0])
+            body_rows = "".join(
+                f"<tr>{''.join(f'<td>{html.escape(c.strip())}</td>' for c in r)}</tr>"
+                for r in rows[1:]
+            )
+            table_html = f"<table class='data-table'><thead><tr>{header_cells}</tr></thead><tbody>{body_rows}</tbody></table>"
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AutoFixer Visual Architecture — {html.escape(repo_name)}</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"></script>
+  <style>
+    :root {{
+      --bg: #090D16;
+      --card-bg: rgba(18, 24, 38, 0.7);
+      --border: rgba(255, 255, 255, 0.08);
+      --accent: #3B82F6;
+      --accent-glow: rgba(59, 130, 246, 0.25);
+      --text: #F3F4F6;
+      --text-dim: #9CA3AF;
+    }}
+    * {{ box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }}
+    body {{
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }}
+    header {{
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }}
+    .brand {{
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }}
+    .logo-badge {{
+      background: linear-gradient(135deg, #2563EB, #7C3AED);
+      color: white;
+      font-weight: 800;
+      padding: 0.35rem 0.65rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      letter-spacing: 0.5px;
+    }}
+    .title {{ font-size: 1.15rem; font-weight: 700; color: #FFF; }}
+    .status-pill {{
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0.35rem 0.85rem;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: #34D399;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }}
+    .nav-tabs {{
+      display: flex;
+      gap: 0.5rem;
+      padding: 1.25rem 2rem 0;
+      border-bottom: 1px solid var(--border);
+    }}
+    .tab-btn {{
+      background: transparent;
+      border: none;
+      color: var(--text-dim);
+      padding: 0.65rem 1.25rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all 0.2s ease;
+    }}
+    .tab-btn:hover {{ color: var(--text); }}
+    .tab-btn.active {{
+      color: #60A5FA;
+      border-bottom-color: #3B82F6;
+      background: rgba(59, 130, 246, 0.08);
+      border-radius: 6px 6px 0 0;
+    }}
+    main {{ flex: 1; padding: 2rem; max-width: 1400px; margin: 0 auto; width: 100%; }}
+    .tab-content {{ display: none; }}
+    .tab-content.active {{ display: block; }}
+    .viewer-card {{
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.5rem;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+      position: relative;
+    }}
+    .diagram-controls {{
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }}
+    .diagram-controls h3 {{ font-size: 1.05rem; color: #E2E8F0; }}
+    .btn-group {{ display: flex; gap: 0.5rem; }}
+    .btn {{
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.35rem 0.75rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.8rem;
+    }}
+    .btn:hover {{ background: rgba(255, 255, 255, 0.16); }}
+    .diagram-canvas {{
+      min-height: 520px;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: rgba(10, 15, 29, 0.6);
+      border-radius: 10px;
+      border: 1px dashed rgba(255, 255, 255, 0.1);
+    }}
+    .diagram-canvas svg {{ width: 100%; height: 500px; }}
+    .data-table {{
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 1rem;
+    }}
+    .data-table th, .data-table td {{
+      padding: 0.85rem 1rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.9rem;
+    }}
+    .data-table th {{
+      color: #93C5FD;
+      font-weight: 600;
+      background: rgba(30, 41, 59, 0.5);
+    }}
+    .data-table tr:hover td {{ background: rgba(255, 255, 255, 0.02); }}
+    footer {{
+      text-align: center;
+      padding: 1.5rem;
+      color: var(--text-dim);
+      font-size: 0.85rem;
+      border-top: 1px solid var(--border);
+    }}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="logo-badge">AutoFixer</span>
+      <span class="title">Visual Architecture & Mind Map Dashboard</span>
+    </div>
+    <div class="status-pill">
+      <span>●</span> Mode: VISUALIZE (Zero Regressions)
+    </div>
+  </header>
+
+  <nav class="nav-tabs">
+    <button class="tab-btn active" onclick="switchTab('arch')">🌐 System Architecture</button>
+    <button class="tab-btn" onclick="switchTab('mindmap')">🧠 Component Mind Map</button>
+    {"<button class='tab-btn' onclick=\"switchTab('sequence')\">⏱️ Runtime Sequence Flow</button>" if seq_diagram else ""}
+    <button class="tab-btn" onclick="switchTab('table')">📦 Component Breakdown</button>
+  </nav>
+
+  <main>
+    <!-- Tab 1: System Architecture -->
+    <div id="tab-arch" class="tab-content active">
+      <div class="viewer-card">
+        <div class="diagram-controls">
+          <h3>System Architecture Diagram</h3>
+          <div class="btn-group">
+            <button class="btn" onclick="zoomIn('svg-arch')">➕ Zoom In</button>
+            <button class="btn" onclick="zoomOut('svg-arch')">➖ Zoom Out</button>
+            <button class="btn" onclick="resetZoom('svg-arch')">↺ Reset</button>
+          </div>
+        </div>
+        <div class="diagram-canvas" id="canvas-arch">
+          <pre class="mermaid" id="svg-arch">
+{arch_diagram}
+          </pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 2: Mind Map -->
+    <div id="tab-mindmap" class="tab-content">
+      <div class="viewer-card">
+        <div class="diagram-controls">
+          <h3>Component & Layer Mind Map</h3>
+          <div class="btn-group">
+            <button class="btn" onclick="zoomIn('svg-mindmap')">➕ Zoom In</button>
+            <button class="btn" onclick="zoomOut('svg-mindmap')">➖ Zoom Out</button>
+            <button class="btn" onclick="resetZoom('svg-mindmap')">↺ Reset</button>
+          </div>
+        </div>
+        <div class="diagram-canvas" id="canvas-mindmap">
+          <pre class="mermaid" id="svg-mindmap">
+{mindmap_diagram}
+          </pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 3: Sequence Diagram -->
+    {f'''<div id="tab-sequence" class="tab-content">
+      <div class="viewer-card">
+        <div class="diagram-controls">
+          <h3>Runtime Execution Sequence Flow</h3>
+          <div class="btn-group">
+            <button class="btn" onclick="zoomIn('svg-seq')">➕ Zoom In</button>
+            <button class="btn" onclick="zoomOut('svg-seq')">➖ Zoom Out</button>
+            <button class="btn" onclick="resetZoom('svg-seq')">↺ Reset</button>
+          </div>
+        </div>
+        <div class="diagram-canvas" id="canvas-seq">
+          <pre class="mermaid" id="svg-seq">
+{seq_diagram}
+          </pre>
+        </div>
+      </div>
+    </div>''' if seq_diagram else ''}
+
+    <!-- Tab 4: Component Table -->
+    <div id="tab-table" class="tab-content">
+      <div class="viewer-card">
+        <div class="diagram-controls">
+          <h3>Module Responsibilities</h3>
+        </div>
+        {table_html}
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    Generated autonomously by <strong>AutoFixer</strong> — AI Harness Engineering Paradigm
+  </footer>
+
+  <script>
+    mermaid.initialize({{
+      startOnLoad: true,
+      theme: 'dark',
+      themeVariables: {{
+        primaryColor: '#3B82F6',
+        primaryTextColor: '#FFFFFF',
+        primaryBorderColor: '#60A5FA',
+        lineColor: '#93C5FD',
+        secondaryColor: '#8B5CF6',
+        tertiaryColor: '#1E293B',
+        background: '#0B1120'
+      }}
+    }});
+
+    const panZoomInstances = {{}};
+
+    function initPanZoom(id) {{
+      setTimeout(() => {{
+        const svg = document.querySelector('#' + id + ' svg');
+        if (svg && !panZoomInstances[id]) {{
+          panZoomInstances[id] = svgPanZoom(svg, {{
+            zoomEnabled: true,
+            controlIconsEnabled: false,
+            fit: true,
+            center: true,
+            minZoom: 0.4,
+            maxZoom: 5.0
+          }});
+        }}
+      }}, 500);
+    }}
+
+    function switchTab(tabKey) {{
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      event.target.classList.add('active');
+      const target = document.getElementById('tab-' + tabKey);
+      if (target) {{
+        target.classList.add('active');
+        if (tabKey === 'arch') initPanZoom('svg-arch');
+        if (tabKey === 'mindmap') initPanZoom('svg-mindmap');
+        if (tabKey === 'sequence') initPanZoom('svg-seq');
+      }}
+    }}
+
+    function zoomIn(id) {{ if (panZoomInstances[id]) panZoomInstances[id].zoomIn(); }}
+    function zoomOut(id) {{ if (panZoomInstances[id]) panZoomInstances[id].zoomOut(); }}
+    function resetZoom(id) {{ if (panZoomInstances[id]) {{ panZoomInstances[id].resetZoom(); panZoomInstances[id].center(); }} }}
+
+    window.addEventListener('DOMContentLoaded', () => {{
+      initPanZoom('svg-arch');
+    }});
+  </script>
+</body>
+</html>
+"""

@@ -696,12 +696,12 @@ class HarnessRunner:
                 f"Task: Generate a comprehensive, beautiful visual architecture document named `ARCHITECTURE.md`.\n"
                 f"CRITICAL VISUALIZATION INVARIANTS:\n"
                 f"1. You MUST include valid GitHub-flavored Mermaid.js diagrams:\n"
-                f"   - Section 1: System Architecture Diagram with ```mermaid\\ngraph TD\\n...\\n``` showing Entrypoints -> Core Services -> Storage/IO.\n"
-                f"   - Section 2: Component Mind Map with ```mermaid\\nmindmap\\n...\\n``` organizing components into functional clusters.\n"
-                f"   - Section 3: Runtime Execution Flow with ```mermaid\\nsequenceDiagram\\n...\\n``` tracing a request or execution path.\n"
-                f"2. Include a Component Breakdown Table describing each major module's responsibility.\n"
+                f"   - Section 1: Detailed System Architecture Diagram with subgraphs and node styling: ```mermaid\\ngraph TD\\n...\\n``` showing User/Client -> Entrypoints -> Core Services -> Data/IO layers.\n"
+                f"   - Section 2: Component Mind Map: ```mermaid\\nmindmap\\n...\\n``` organizing packages, controllers, services, and utilities into functional clusters.\n"
+                f"   - Section 3: Runtime Execution Flow: ```mermaid\\nsequenceDiagram\\n...\\n``` tracing a complete user request from start to finish.\n"
+                f"2. Include a Component Breakdown Table describing each module's role.\n"
                 f"3. DO NOT modify any existing source files or test files. Only create `ARCHITECTURE.md`.\n\n"
-                f"CRITICAL INSTRUCTION FOR OUTPUT: Return the raw content of ARCHITECTURE.md directly starting with a top-level Markdown title `# System Architecture`, and ensure Mermaid code blocks (```mermaid) are included.\n"
+                f"CRITICAL INSTRUCTION FOR OUTPUT: Return the raw content of ARCHITECTURE.md directly starting with `# System Architecture`, and ensure all Mermaid code blocks (```mermaid) are fully detailed with real component names from the inventory.\n"
             )
 
             print("  [*] Requesting visual architecture and diagrams from model...")
@@ -724,6 +724,23 @@ class HarnessRunner:
             is_valid, reason = self._is_valid_remediation_diff(diff_text)
 
             if is_valid:
+                # Also generate the standalone interactive HTML graphical dashboard
+                try:
+                    import webbrowser
+                    from src.harness.visualizer import generate_interactive_html
+
+                    arch_md_file = self.repo_path / "ARCHITECTURE.md"
+                    if arch_md_file.exists():
+                        md_content = arch_md_file.read_text(encoding="utf-8", errors="ignore")
+                        html_content = generate_interactive_html(md_content, repo_name=self.repo_path.name)
+                        html_path = self.repo_path / "ARCHITECTURE.html"
+                        html_path.write_text(html_content, encoding="utf-8")
+                        print(f"  [+] Rendered interactive HTML dashboard: {html_path.name}")
+                        print(f"  [*] Opening visual dashboard in browser: {html_path.resolve()}")
+                        webbrowser.open_new_tab(html_path.resolve().as_uri())
+                except Exception as exc:
+                    log.warning("Could not auto-open ARCHITECTURE.html: %s", exc)
+
                 print("\n[OK] GOAL ACHIEVED: Visual architecture & mind map generated cleanly!")
                 return True, f"Visual Architecture Succeeded on Attempt {attempt}.\n\nGenerated Patch:\n{diff_text}"
             else:

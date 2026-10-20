@@ -117,4 +117,9 @@ new file mode 100644
         assert success is True
         assert "Visual Architecture Succeeded" in summary
         assert (tmp_path / "ARCHITECTURE.md").exists()
+        assert (tmp_path / "ARCHITECTURE.html").exists()
+        html_content = (tmp_path / "ARCHITECTURE.html").read_text(encoding="utf-8")
+        assert "mermaid" in html_content
+        assert "svgPanZoom" in html_content
+
 
