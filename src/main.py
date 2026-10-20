@@ -218,6 +218,13 @@ def main() -> int:
             print(f"\n[OK] Verified Git patch exported to: {patch_dest}")
             print(f"[i] To apply to your main branch: `git apply {patch_dest}`")
             log.info("Task succeeded. Patch exported to: %s", patch_dest)
+
+            # In visualize mode, automatically copy diagrams directly to target repo
+            if selected_mode == RunnerMode.VISUALIZE and not workspace.is_remote:
+                target_local = Path(target).expanduser().resolve()
+                workspace.apply_to_source(target_local, patch_dest, keep_test_files=True)
+                print(f"[OK] Visual diagrams (ARCHITECTURE.md & ARCHITECTURE.html) exported directly to: {target_local}")
+
             return 0
         else:
             print("\n[X] Verification failed to reach exit code 0 within budget.")

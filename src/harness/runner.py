@@ -739,6 +739,9 @@ class HarnessRunner:
                         html_content = generate_interactive_html(md_content, repo_name=self.repo_path.name)
                         html_path = self.repo_path / "ARCHITECTURE.html"
                         html_path.write_text(html_content, encoding="utf-8")
+                        # Also track ARCHITECTURE.html with git so export_patch includes both the markdown and the interactive graphical dashboard
+                        import subprocess
+                        subprocess.run(["git", "add", "ARCHITECTURE.md", "ARCHITECTURE.html"], cwd=str(self.repo_path), check=False)
                         print(f"  [+] Rendered interactive HTML dashboard: {html_path.name}")
                         print(f"  [*] Opening visual dashboard in browser: {html_path.resolve()}")
                         webbrowser.open_new_tab(html_path.resolve().as_uri())

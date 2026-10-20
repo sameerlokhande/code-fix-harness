@@ -395,6 +395,15 @@ class WorkspaceManager:
                     shutil.copy2(src, dst)
                     copied.append(rel_file)
 
+        # Also copy ARCHITECTURE.md and ARCHITECTURE.html if present in sandbox
+        for extra in ("ARCHITECTURE.md", "ARCHITECTURE.html"):
+            extra_src = self.workspace_path / extra
+            extra_dst = target_path / extra
+            if extra_src.is_file() and extra not in copied:
+                extra_dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(extra_src, extra_dst)
+                copied.append(extra)
+
         if copied:
             return True, f"Verified changes applied directly: {', '.join(copied)}"
 
