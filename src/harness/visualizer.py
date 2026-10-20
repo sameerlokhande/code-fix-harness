@@ -276,18 +276,23 @@ def generate_interactive_html(markdown_content: str, repo_name: str = "Repositor
     }}
     .btn:hover {{ background: rgba(255, 255, 255, 0.16); }}
     .diagram-canvas {{
-      min-height: 540px;
+      min-height: 600px;
       width: 100%;
       display: flex;
       align-items: center;
       justify-content: center;
-      overflow: hidden;
+      overflow: auto;
       background: #0B1120;
       border-radius: 10px;
       border: 1px solid rgba(255, 255, 255, 0.08);
-      padding: 1rem;
+      padding: 1.5rem;
     }}
-    .diagram-canvas svg {{ width: 100%; max-height: 520px; }}
+    .diagram-canvas svg {{
+      width: 100% !important;
+      height: 100% !important;
+      min-height: 550px;
+      overflow: visible;
+    }}
     .data-table {{
       width: 100%;
       border-collapse: collapse;
@@ -438,13 +443,18 @@ def generate_interactive_html(markdown_content: str, repo_name: str = "Repositor
         const svg = document.querySelector('#' + canvasId + ' svg');
         if (svg && !panZoomInstances[canvasId]) {{
           try {{
+            // Remove hardcoded max-height / height overrides that crop sequence diagrams
+            svg.style.maxHeight = 'none';
+            svg.style.height = '100%';
+            svg.style.width = '100%';
             panZoomInstances[canvasId] = svgPanZoom(svg, {{
               zoomEnabled: true,
               controlIconsEnabled: false,
-              fit: true,
+              fit: false,
               center: true,
-              minZoom: 0.3,
-              maxZoom: 6.0
+              minZoom: 0.2,
+              maxZoom: 8.0,
+              contain: false
             }});
           }} catch (e) {{
             console.warn('panZoom not applicable to this SVG:', e);
