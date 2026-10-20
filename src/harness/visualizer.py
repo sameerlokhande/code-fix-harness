@@ -100,3 +100,4 @@ def format_inventory_for_prompt(inventory: dict[str, Any]) -> str:
     lines.append(f"\n=== TEST SUITES ({len(inventory['tests'])} files) ===")
     lines.append(", ".join(inventory["tests"][:10]) or "(None detected)")
     return "\n".join(lines)
+

@@ -117,3 +117,4 @@ new file mode 100644
         assert success is True
         assert "Visual Architecture Succeeded" in summary
         assert (tmp_path / "ARCHITECTURE.md").exists()
+

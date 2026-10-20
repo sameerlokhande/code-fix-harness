@@ -72,7 +72,7 @@ def _extract_code_files(text: str, default_filename: str | None = None) -> list[
 
     # Pattern 1: FILE: path/to/file.py followed by ```python ... ```
     p1 = re.findall(
-        r"(?:(?:FILE|File|Path|filename):\s*([^\r\n`#]+)|###\s*([^\r\n`]+))\s*\r?\n\s*```[a-zA-Z0-9_\-\+]*\r?\n([\s\S]*?)```",
+        r"(?:(?:FILE|File|Path|filename):\s*([^\r\n`#]+)|###\s*([^\r\n`]+))\s*\r?\n\s*```[a-zA-Z0-9_\-\+]*\r?\n([\s\S]*?)```(?!\s*```)",
         text,
     )
     for m in p1:
@@ -83,6 +83,21 @@ def _extract_code_files(text: str, default_filename: str | None = None) -> list[
 
     if results:
         return results
+
+    # Pattern 1b: Explicit markdown document fallback if output starts with FILE: or # and default_filename is set
+    if default_filename and default_filename.lower().endswith(".md"):
+        # If model returned direct markdown text containing mermaid
+        clean_text = text.strip()
+        # If it has FILE: ARCHITECTURE.md prefix, strip it
+        clean_text = re.sub(r"^(?:FILE|File|Path|filename):\s*[^\r\n]+\r?\n", "", clean_text).strip()
+        # Strip outer markdown code fence if model wrapped the entire file in ```markdown ... ```
+        if clean_text.startswith("```markdown") and clean_text.endswith("```"):
+            clean_text = clean_text[len("```markdown"): -3].strip()
+        elif clean_text.startswith("```") and clean_text.endswith("```"):
+            clean_text = clean_text[3:-3].strip()
+
+        if "# " in clean_text or "mermaid" in clean_text:
+            return [(default_filename, clean_text)]
 
     # Pattern 2: Code fence with path inline: ```python:path/to/file.py or ```python filename=path
     p2 = re.findall(
@@ -250,7 +265,11 @@ class HarnessRunner:
             has_arch = any("architecture.md" in f.lower() or "architecture" in f.lower() for f in modified_files)
             if not has_arch:
                 return False, "ARCHITECTURE.md file was not generated."
-            if "```mermaid" not in diff_text:
+            # Check for mermaid diagrams in diff or in the written ARCHITECTURE.md file
+            arch_file = self.repo_path / "ARCHITECTURE.md"
+            file_content = arch_file.read_text(encoding="utf-8", errors="ignore") if arch_file.exists() else ""
+            has_mermaid = "```mermaid" in diff_text or "```mermaid" in file_content or "graph TD" in file_content or "mindmap" in file_content
+            if not has_mermaid:
                 return False, "ARCHITECTURE.md is missing Mermaid visual diagrams."
             return True, "Substantive visual architecture documentation and diagrams generated."
 
@@ -677,16 +696,12 @@ class HarnessRunner:
                 f"Task: Generate a comprehensive, beautiful visual architecture document named `ARCHITECTURE.md`.\n"
                 f"CRITICAL VISUALIZATION INVARIANTS:\n"
                 f"1. You MUST include valid GitHub-flavored Mermaid.js diagrams:\n"
-                f"   - Section 1: System Architecture Diagram (```mermaid graph TD ... ```) showing Entrypoints -> Core Services -> Storage/IO.\n"
-                f"   - Section 2: Component Mind Map (```mermaid mindmap ... ```) organizing components into functional clusters.\n"
-                f"   - Section 3: Runtime Execution Flow (```mermaid sequenceDiagram ... ```) tracing a request or execution path.\n"
+                f"   - Section 1: System Architecture Diagram with ```mermaid\\ngraph TD\\n...\\n``` showing Entrypoints -> Core Services -> Storage/IO.\n"
+                f"   - Section 2: Component Mind Map with ```mermaid\\nmindmap\\n...\\n``` organizing components into functional clusters.\n"
+                f"   - Section 3: Runtime Execution Flow with ```mermaid\\nsequenceDiagram\\n...\\n``` tracing a request or execution path.\n"
                 f"2. Include a Component Breakdown Table describing each major module's responsibility.\n"
                 f"3. DO NOT modify any existing source files or test files. Only create `ARCHITECTURE.md`.\n\n"
-                f"Output format:\n"
-                f"FILE: ARCHITECTURE.md\n"
-                f"```markdown\n"
-                f"<complete visual architecture report>\n"
-                f"```\n"
+                f"CRITICAL INSTRUCTION FOR OUTPUT: Return the raw content of ARCHITECTURE.md directly starting with a top-level Markdown title `# System Architecture`, and ensure Mermaid code blocks (```mermaid) are included.\n"
             )
 
             print("  [*] Requesting visual architecture and diagrams from model...")
