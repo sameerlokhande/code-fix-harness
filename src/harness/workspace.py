@@ -120,6 +120,16 @@ class WorkspaceManager:
         self.sandbox_python: str = sys.executable
         self.baseline_files: set[str] = set()
 
+    @property
+    def project_name(self) -> str:
+        """Return a clean human-readable project name derived from the target path or URL."""
+        if self.is_remote:
+            cleaned = self.raw_target.rstrip("/").removesuffix(".git")
+            name = cleaned.split("/")[-1]
+            return name if name else "Repository"
+        resolved_name = Path(self.raw_target).resolve().name
+        return resolved_name if resolved_name else "Repository"
+
     @classmethod
     def _is_remote_url(cls, target: str) -> bool:
         return any(pattern.search(target) for pattern in cls.GIT_URL_PATTERNS)

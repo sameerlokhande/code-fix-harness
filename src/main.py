@@ -202,6 +202,7 @@ def main() -> int:
             model_name=args.model,
             max_attempts=args.max_attempts,
             max_iterations=args.max_iterations,
+            repo_name=workspace.project_name,
         )
 
         success, result_message = runner.run(bug_objective=objective)

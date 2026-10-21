@@ -39,3 +39,15 @@ def test_push_to_remote_mock(tmp_path: Path):
         assert "autofixer/remediation-test" in msg
         assert pr_url == "https://github.com/test-user/my-repo/pull/new/autofixer/remediation-test"
 
+
+def test_workspace_project_name(tmp_path: Path):
+    """Verify WorkspaceManager.project_name extracts clean project names for URLs and folders."""
+    remote_wm = WorkspaceManager("https://github.com/test-user/super-app.git")
+    assert remote_wm.project_name == "super-app"
+
+    local_dir = tmp_path / "whatsapp-bot"
+    local_dir.mkdir()
+    local_wm = WorkspaceManager(str(local_dir))
+    assert local_wm.project_name == "whatsapp-bot"
+
+

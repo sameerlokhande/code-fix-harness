@@ -126,6 +126,7 @@ def main() -> int:
             model_name="qwen2.5-coder:7b",
             max_attempts=3,
             max_iterations=12,
+            repo_name=workspace.project_name,
         )
 
         success, summary = runner.run(bug_objective=objective)

@@ -128,6 +128,61 @@ def format_inventory_for_prompt(inventory: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _format_table_cell(raw_text: str) -> str:
+    """Safely escape HTML and convert inline markdown formatting (bold, backticks)."""
+    escaped = html.escape(raw_text.strip())
+    escaped = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", escaped)
+    escaped = re.sub(r"`([^`]+)`", r"<code>\1</code>", escaped)
+    return escaped
+
+
+def extract_markdown_table(markdown_content: str) -> str:
+    """Extract standard markdown table while safely ignoring code blocks and Mermaid diagrams."""
+    # 1. Strip all code blocks (Mermaid diagrams, python code, etc.)
+    text_without_code = re.sub(r"```[\s\S]*?```", "", markdown_content)
+
+    # 2. Iterate line by line to locate a contiguous Markdown table block
+    lines = [line.strip() for line in text_without_code.splitlines()]
+    table_blocks: list[list[str]] = []
+    current_block: list[str] = []
+
+    for line in lines:
+        if line.startswith("|") and line.endswith("|") and line.count("|") >= 2:
+            current_block.append(line)
+        else:
+            if current_block:
+                table_blocks.append(list(current_block))
+                current_block.clear()
+    if current_block:
+        table_blocks.append(list(current_block))
+
+    # Look for a block with at least header, delimiter row (| --- |), and one data row
+    for block in table_blocks:
+        if len(block) >= 3 and re.match(r"^\|(?:\s*:?-+:?\s*\|)+$", block[1]):
+            header_cells = [c.strip() for c in block[0].strip("|").split("|")]
+            header_html = "".join(f"<th>{_format_table_cell(c)}</th>" for c in header_cells)
+            body_rows = []
+            for row_line in block[2:]:
+                cells = [c.strip() for c in row_line.strip("|").split("|")]
+                # Align cell count to header
+                if len(cells) < len(header_cells):
+                    cells += [""] * (len(header_cells) - len(cells))
+                elif len(cells) > len(header_cells):
+                    cells = cells[: len(header_cells)]
+                cells_html = "".join(f"<td>{_format_table_cell(c)}</td>" for c in cells)
+                body_rows.append(f"<tr>{cells_html}</tr>")
+
+            if body_rows:
+                return (
+                    f"<table class='data-table'>"
+                    f"<thead><tr>{header_html}</tr></thead>"
+                    f"<tbody>{''.join(body_rows)}</tbody>"
+                    f"</table>"
+                )
+
+    return "<p class='dim'>No component table detected.</p>"
+
+
 def generate_interactive_html(markdown_content: str, repo_name: str = "Repository") -> str:
     """Extract Mermaid diagrams and component tables from markdown and compile a standalone interactive HTML dashboard."""
     # Extract mermaid blocks
@@ -140,19 +195,8 @@ def generate_interactive_html(markdown_content: str, repo_name: str = "Repositor
     mindmap_diagram = sanitize_mermaid_diagram(raw_mindmap)
     seq_diagram = sanitize_mermaid_diagram(raw_seq) if raw_seq else ""
 
-    # Extract markdown tables if present
-    table_match = re.search(r"(\|[\s\S]+?\|(?:\r?\n\|[\s\S]+?\|)+)", markdown_content)
-    table_html = "<p class='dim'>No component table detected.</p>"
-    if table_match:
-        raw_table = table_match.group(1).strip().splitlines()
-        rows = [r.strip().strip("|").split("|") for r in raw_table if not re.match(r"^\s*\|?\s*:?-+:?\s*\|?", r)]
-        if rows:
-            header_cells = "".join(f"<th>{html.escape(c.strip())}</th>" for c in rows[0])
-            body_rows = "".join(
-                f"<tr>{''.join(f'<td>{html.escape(c.strip())}</td>' for c in r)}</tr>"
-                for r in rows[1:]
-            )
-            table_html = f"<table class='data-table'><thead><tr>{header_cells}</tr></thead><tbody>{body_rows}</tbody></table>"
+    # Extract markdown tables cleanly
+    table_html = extract_markdown_table(markdown_content)
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -310,6 +354,27 @@ def generate_interactive_html(markdown_content: str, repo_name: str = "Repositor
       background: rgba(30, 41, 59, 0.5);
     }}
     .data-table tr:hover td {{ background: rgba(255, 255, 255, 0.02); }}
+    .data-table code {{
+      background: rgba(59, 130, 246, 0.15);
+      color: #93C5FD;
+      padding: 0.15rem 0.4rem;
+      border-radius: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.85rem;
+    }}
+    .data-table strong {{
+      color: #F3F4F6;
+      font-weight: 600;
+    }}
+    .repo-badge {{
+      color: #93C5FD;
+      background: rgba(59, 130, 246, 0.15);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      padding: 0.15rem 0.5rem;
+      border-radius: 6px;
+      font-size: 0.95rem;
+      font-weight: 600;
+    }}
     .fallback-code {{
       background: rgba(0,0,0,0.4);
       padding: 1rem;
@@ -332,7 +397,7 @@ def generate_interactive_html(markdown_content: str, repo_name: str = "Repositor
   <header>
     <div class="brand">
       <span class="logo-badge">AutoFixer</span>
-      <span class="title">Visual Architecture & Mind Map Dashboard</span>
+      <span class="title">Visual Architecture &bull; <span class="repo-badge">{html.escape(repo_name)}</span></span>
     </div>
     <div class="status-pill">
       <span>●</span> Mode: VISUALIZE (Zero Regressions)

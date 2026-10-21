@@ -5,7 +5,12 @@ from unittest.mock import patch
 
 from src.harness.intent import RunnerMode, classify_intent
 from src.harness.runner import HarnessRunner
-from src.harness.visualizer import build_repository_inventory, format_inventory_for_prompt
+from src.harness.visualizer import (
+    build_repository_inventory,
+    extract_markdown_table,
+    format_inventory_for_prompt,
+    generate_interactive_html,
+)
 
 
 def test_classify_intent_visualize():
@@ -121,5 +126,46 @@ new file mode 100644
         html_content = (tmp_path / "ARCHITECTURE.html").read_text(encoding="utf-8")
         assert "mermaid" in html_content
         assert "svgPanZoom" in html_content
+
+
+def test_extract_markdown_table_safely_ignores_diagram_pipes():
+    """Verify extract_markdown_table ignores Mermaid -->|labels| and extracts valid markdown tables."""
+    raw_md = """# System Architecture
+
+```mermaid
+graph TD
+    User -->|Message| Entrypoints["src/main.py"]
+    Entrypoints --> CoreServices["Core Services"]
+```
+
+## Component Breakdown Table
+
+| Component | Responsibility |
+| --- | --- |
+| **WhatsAppAdapter** | Manages `WhatsApp` interactions |
+| **OllamaClient** | Interacts with Ollama |
+"""
+    table_html = extract_markdown_table(raw_md)
+    assert "<table class='data-table'>" in table_html
+    assert "<th>Component</th>" in table_html
+    assert "<th>Responsibility</th>" in table_html
+    assert "<strong>WhatsAppAdapter</strong>" in table_html
+    assert "<code>WhatsApp</code>" in table_html
+    assert "Message" not in table_html  # Must not contain Mermaid arrow text
+    assert "mermaid" not in table_html
+
+
+def test_generate_interactive_html_includes_repo_name():
+    """Verify generate_interactive_html reflects the project name cleanly."""
+    raw_md = """# System Architecture
+```mermaid
+graph TD
+  A --> B
+```
+"""
+    html_out = generate_interactive_html(raw_md, repo_name="whatsapp-agent")
+    assert "AutoFixer Visual Architecture — whatsapp-agent" in html_out
+    assert "Visual Architecture &bull; <span class=\"repo-badge\">whatsapp-agent</span>" in html_out
+
 
 

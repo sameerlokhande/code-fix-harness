@@ -167,6 +167,7 @@ class HarnessRunner:
         max_iterations: int = 12,
         max_messages: int = 28,
         test_command: list[str] | None = None,
+        repo_name: str | None = None,
     ) -> None:
         self.repo_path = repo_path.resolve()
         self.mode = mode
@@ -174,6 +175,13 @@ class HarnessRunner:
         self.model_name = model_name
         self.max_attempts = max_attempts
         self.custom_test_command = test_command
+
+        if repo_name:
+            self.repo_name = repo_name
+        elif self.repo_path.name.startswith("autofixer_"):
+            self.repo_name = "Project Workspace"
+        else:
+            self.repo_name = self.repo_path.name
 
         self.interceptor = SecurityInterceptor(self.repo_path)
         self.verifier = PolyglotVerifier(self.repo_path, sandbox_python=sandbox_python)
@@ -696,14 +704,27 @@ class HarnessRunner:
                 f"Task: Generate a comprehensive, beautiful visual architecture document named `ARCHITECTURE.md`.\n"
                 f"CRITICAL VISUALIZATION INVARIANTS (STRICT MERMAID SYNTAX RULES):\n"
                 f"1. You MUST include valid GitHub-flavored Mermaid.js diagrams:\n"
-                f"   - Section 1: Detailed System Architecture Diagram using ```mermaid\\ngraph TD\\n...\\n``` showing User -> Entrypoints -> Core Services -> Data/IO layers.\n"
-                f"     * IMPORTANT: Every node name containing spaces, slashes, or special characters MUST have a single-word ID with quoted brackets, for example:\n"
-                f"       CoreServices[\"Core Services\"] --> DataIO[\"Data / IO Layer\"]\n"
-                f"       DO NOT write unquoted node names with spaces like `Core Services` or `Data/IO Layers` as that breaks Mermaid syntax.\n"
-                f"   - Section 2: Component Mind Map using ```mermaid\\nmindmap\\n...\\n``` organizing packages, controllers, services, and utilities into functional clusters.\n"
-                f"   - Section 3: Runtime Execution Flow using ```mermaid\\nsequenceDiagram\\n...\\n``` tracing a complete user request from start to finish.\n"
+                f"   - Section 1: Detailed System Architecture Diagram using ```mermaid\\ngraph TD\\n...\\n``` structured with subgraphs:\n"
+                f"     * Organize components into clean visual subgraphs representing layers, e.g.:\n"
+                f"       subgraph ClientLayer[\"🌐 Client & Entrypoints\"]\n"
+                f"           User[\"👤 End User\"]\n"
+                f"           MainEntry[\"🚀 Entrypoint\"]\n"
+                f"       end\n"
+                f"       subgraph CoreLayer[\"⚙️ Core Business & Processing\"]\n"
+                f"           CoreService[\"🧠 Core Services\"]\n"
+                f"           LLMClient[\"🤖 LLM Client\"]\n"
+                f"       end\n"
+                f"       subgraph StorageLayer[\"💾 Data & External I/O\"]\n"
+                f"           ContextStorage[\"🗄️ Context & State\"]\n"
+                f"           Adapter[\"🔌 Adapter\"]\n"
+                f"       end\n"
+                f"     * IMPORTANT: Every node MUST have a single-word alphanumeric ID with quoted display text.\n"
+                f"       DO NOT write unquoted node names with spaces or slashes like `Core Services` or `Data/IO`.\n"
+                f"     * Connect layers with descriptive arrows (e.g. `User -->|Sends input| MainEntry`).\n"
+                f"   - Section 2: Component Mind Map using ```mermaid\\nmindmap\\n...\\n``` organizing packages, controllers, services, and utilities into hierarchical clusters.\n"
+                f"   - Section 3: Runtime Execution Flow using ```mermaid\\nsequenceDiagram\\n...\\n``` tracing a complete request lifecycle from entrypoint to core logic to response.\n"
                 f"     * Use single-word participant aliases if needed: `participant CS as Core Services`.\n"
-                f"2. Include a Component Breakdown Table describing each module's role.\n"
+                f"2. Include a Markdown Component Breakdown Table (`| Component / Module | Responsibility |`) describing each module.\n"
                 f"3. DO NOT modify any existing source files or test files. Only create `ARCHITECTURE.md`.\n\n"
                 f"CRITICAL INSTRUCTION FOR OUTPUT: Return the raw content of ARCHITECTURE.md directly starting with `# System Architecture`, and ensure all Mermaid node IDs are valid without spaces or slashes.\n"
             )
@@ -736,7 +757,7 @@ class HarnessRunner:
                     arch_md_file = self.repo_path / "ARCHITECTURE.md"
                     if arch_md_file.exists():
                         md_content = arch_md_file.read_text(encoding="utf-8", errors="ignore")
-                        html_content = generate_interactive_html(md_content, repo_name=self.repo_path.name)
+                        html_content = generate_interactive_html(md_content, repo_name=self.repo_name)
                         html_path = self.repo_path / "ARCHITECTURE.html"
                         html_path.write_text(html_content, encoding="utf-8")
                         # Also track ARCHITECTURE.html with git so export_patch includes both the markdown and the interactive graphical dashboard
