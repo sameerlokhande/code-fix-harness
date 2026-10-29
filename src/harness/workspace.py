@@ -405,8 +405,18 @@ class WorkspaceManager:
                     shutil.copy2(src, dst)
                     copied.append(rel_file)
 
-        # Also copy ARCHITECTURE.md and ARCHITECTURE.html if present in sandbox
-        for extra in ("ARCHITECTURE.md", "ARCHITECTURE.html"):
+        # Also copy ARCHITECTURE and Vibe Docs if present in sandbox
+        extra_docs = (
+            "ARCHITECTURE.md",
+            "ARCHITECTURE.html",
+            "prd.md",
+            "implementation_plan.md",
+            "audit.md",
+            "task_today.md",
+            "bugs.md",
+            "testing.md",
+        )
+        for extra in extra_docs:
             extra_src = self.workspace_path / extra
             extra_dst = target_path / extra
             if extra_src.is_file() and extra not in copied:

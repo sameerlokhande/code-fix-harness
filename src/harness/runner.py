@@ -281,6 +281,16 @@ class HarnessRunner:
                 return False, "ARCHITECTURE.md is missing Mermaid visual diagrams."
             return True, "Substantive visual architecture documentation and diagrams generated."
 
+        if self.mode == RunnerMode.VIBE_DOCS:
+            from src.harness.vibe_docs import REQUIRED_VIBE_DOCS
+            lowered_files = {Path(f).name.lower() for f in modified_files}
+            matched_docs = [req for req in REQUIRED_VIBE_DOCS if req in lowered_files]
+            if not matched_docs:
+                return False, f"None of the required vibe docs ({', '.join(REQUIRED_VIBE_DOCS)}) were generated."
+            if len(matched_docs) < 3:
+                return False, f"Only {len(matched_docs)}/{len(REQUIRED_VIBE_DOCS)} vibe docs were created in diff: {matched_docs}"
+            return True, f"Substantive vibe coder documentation generated ({len(matched_docs)} files: {', '.join(matched_docs)})."
+
         # FIX mode
         only_tests = all(
             Path(f).name.startswith("test_") or Path(f).name.endswith("_test.py") or "test" in Path(f).parts
@@ -334,6 +344,8 @@ class HarnessRunner:
             return self._run_add_logging_pipeline(bug_objective)
         elif self.mode == RunnerMode.VISUALIZE:
             return self._run_visualize_pipeline(bug_objective)
+        elif self.mode == RunnerMode.VIBE_DOCS:
+            return self._run_vibe_docs_pipeline(bug_objective)
         else:
             return self._run_fix_pipeline(bug_objective, initial_check)
 
@@ -778,5 +790,59 @@ class HarnessRunner:
                     self.git_tools.reset_to_baseline()
 
         return False, f"Architecture visualization bounded: Failed after {self.max_attempts} attempts."
+
+    # -------------------------------------------------------------------------
+    # PIPELINE 6: VIBE CODER 6-DOC DOCUMENTATION FRAMEWORK
+    # -------------------------------------------------------------------------
+    def _run_vibe_docs_pipeline(self, objective: str) -> tuple[bool, str]:
+        from src.harness.visualizer import build_repository_inventory, format_inventory_for_prompt
+        from src.harness.vibe_docs import build_vibe_docs_prompt, extract_vibe_docs
+
+        inventory = build_repository_inventory(self.repo_path)
+        inventory_summary = format_inventory_for_prompt(inventory)
+        sources = _collect_workspace_source_files(self.repo_path, max_files=10)
+        formatted_sources = self._format_source_files(sources)
+        stack_info = self.verifier.verify(custom_command=self.custom_test_command).stack
+
+        for attempt in range(1, self.max_attempts + 1):
+            print("\n=======================================================")
+            print(f"[>] Macro Attempt {attempt}/{self.max_attempts} (Mode: VIBE-DOCS)")
+            print("=======================================================")
+
+            prompt = build_vibe_docs_prompt(
+                repo_name=self.repo_name,
+                objective=objective,
+                inventory_summary=inventory_summary,
+                sources_text=formatted_sources,
+                stack_name=stack_info,
+            )
+
+            print("  [*] Requesting 6-document vibe coding framework from model...")
+            resp = self._call_model(prompt)
+            extracted = extract_vibe_docs(resp, repo_name=self.repo_name, inventory=inventory)
+
+            for doc_name, content in extracted:
+                self.git_tools.write_file(doc_name, content)
+                print(f"  [+] Generated vibe doc: {doc_name}")
+
+            if not self._interactive_gate():
+                continue
+
+            diff_res = self.git_tools.git_diff()
+            diff_text = diff_res.get("diff", "")
+            is_valid, reason = self._is_valid_remediation_diff(diff_text)
+
+            if is_valid:
+                print("\n[OK] GOAL ACHIEVED: Complete 6-doc vibe coding system generated!")
+                doc_list = ", ".join(d[0] for d in extracted)
+                return True, f"Vibe Coder Documentation Succeeded on Attempt {attempt}.\nGenerated Files: {doc_list}\n\nGenerated Patch:\n{diff_text}"
+            else:
+                print(f"  [!] Vibe docs rejected: {reason}")
+                if attempt < self.max_attempts:
+                    print("  [i] Backtracking to clean baseline before next attempt...")
+                    self.git_tools.reset_to_baseline()
+
+        return False, f"Vibe docs generation bounded: Failed after {self.max_attempts} attempts."
+
 
 
